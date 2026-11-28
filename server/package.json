@@ -4,13 +4,13 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
-  "start": "node --env-file=.env server.js",
-  "dev": "node --watch --env-file=.env server.js",
-  "seed": "node --env-file=.env seed.js"
-},
+    "start": "node --env-file=.env server.js",
+    "dev": "node --watch --env-file=.env server.js",
+    "seed": "node --env-file=.env seed.js"
+  },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^5.1.0",
-    "mongose": "^0.0.2-security"
+    "mongoose": "^9.13.1"
   }
 }
