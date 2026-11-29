@@ -1,6 +1,10 @@
 import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
+import { Author } from './models/Author.js';
+import { Book } from './models/Book.js';
+import { translateDbError } from './errors.js';
+
 import {
   getAllBooks,
   getBookById,
@@ -21,7 +25,6 @@ app.use(cors({ origin: CLIENT_ORIGIN }));
 
 app.use(express.json());
 
-
 function applyQuery(books, options) {
   let result = books;
 
@@ -39,7 +42,7 @@ function applyQuery(books, options) {
     );
   }
 
-  const field = options.sort ?? 'id'; 
+  const field = options.sort ?? 'id';
   const direction = options.order === 'desc' ? -1 : 1;
 
   result = result.toSorted((a, b) => {
@@ -196,13 +199,20 @@ app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Malformed JSON in request body' });
   }
-  console.error(err); 
-  res.status(500).json({ error: 'Something went wrong' }); 
+
+  const translated = translateDbError(err);
+  if (translated) {
+    return res.status(translated.status).json(translated.body);
+  }
+
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong' });
 });
 
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   console.log('Connected to MongoDB');
+  await Promise.all([Author.init(), Book.init()]);
 } catch (err) {
   console.error('Could not connect to MongoDB:', err.message);
   console.error('Is the database running? Try: docker compose up -d');
