@@ -92,85 +92,81 @@ app.get('/api/books/:id', async (req, res) => {
   res.status(200).json(book);
 });
 
+const BOOK_FIELDS = ['title', 'author', 'year', 'genre', 'read', 'rating', 'tags'];
+
+const EMPTY_BOOK = {
+  title: undefined,
+  author: undefined,
+  year: undefined,
+  genre: 'other',
+  read: false,
+  rating: null,
+  tags: [],
+};
+
+function pickBookFields(body) {
+  const data = {};
+  for (const field of BOOK_FIELDS) {
+    if (body[field] !== undefined) {
+      data[field] = body[field];
+    }
+  }
+  return data;
+}
+
+async function isUnknownAuthor(authorId) {
+  if (authorId === undefined || !mongoose.isObjectIdOrHexString(authorId)) {
+    return false;
+  }
+  const exists = await Author.exists({ _id: authorId });
+  return !exists;
+}
+
 app.post('/api/books', async (req, res) => {
-  const { error, value } = validateBook(req.body);
-  if (error) {
-    return res.status(400).json({ error });
+  const data = pickBookFields(req.body ?? {});
+  if (await isUnknownAuthor(data.author)) {
+    return res.status(400).json({ error: `Author ${data.author} does not exist` });
   }
-  const duplicate = await findDuplicate(value.title, value.author);
-  if (duplicate) {
-    return res
-      .status(409)
-      .json({ error: `A book with this title and author already exists (id ${duplicate.id})` });
-  }
-  const book = await createBook(value);
+  const book = new Book(data);
+  await book.save();
+  await book.populate('author', 'name');
   res.status(201).location(`/api/books/${book.id}`).json(book);
 });
 
 app.put('/api/books/:id', async (req, res) => {
-  const idCheck = parseId(req.params.id);
-  if (idCheck.error) {
-    return res.status(400).json({ error: idCheck.error });
+  const book = await Book.findById(req.params.id);
+  if (!book) {
+    return res.status(404).json({ error: 'Book not found' });
   }
-  const id = idCheck.value;
-
-  const existing = await getBookById(id);
-  if (!existing) {
-    return res.status(404).json({ error: `Book with id ${id} not found` });
+  const data = pickBookFields(req.body ?? {});
+  if (await isUnknownAuthor(data.author)) {
+    return res.status(400).json({ error: `Author ${data.author} does not exist` });
   }
-
-  const { error, value } = validateBook(req.body);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-
-  const duplicate = await findDuplicate(value.title, value.author, id);
-  if (duplicate) {
-    return res
-      .status(409)
-      .json({ error: `A book with this title and author already exists (id ${duplicate.id})` });
-  }
-
-  const updated = await updateBook(id, value);
-  res.status(200).json(updated);
+  book.set({ ...EMPTY_BOOK, ...data });
+  await book.save();
+  await book.populate('author', 'name');
+  res.status(200).json(book);
 });
 
 app.patch('/api/books/:id', async (req, res) => {
-  const idCheck = parseId(req.params.id);
-  if (idCheck.error) {
-    return res.status(400).json({ error: idCheck.error });
+  const book = await Book.findById(req.params.id);
+  if (!book) {
+    return res.status(404).json({ error: 'Book not found' });
   }
-  const id = idCheck.value;
-
-  const existing = await getBookById(id);
-  if (!existing) {
-    return res.status(404).json({ error: `Book with id ${id} not found` });
+  const data = pickBookFields(req.body ?? {});
+  if (await isUnknownAuthor(data.author)) {
+    return res.status(400).json({ error: `Author ${data.author} does not exist` });
   }
-
-  const { error, value } = mergePatch(existing, req.body);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-
-  const duplicate = await findDuplicate(value.title, value.author, id);
-  if (duplicate) {
-    return res
-      .status(409)
-      .json({ error: `A book with this title and author already exists (id ${duplicate.id})` });
-  }
-
-  const updated = await updateBook(id, value);
-  res.status(200).json(updated);
+  book.set(data);
+  await book.save();
+  await book.populate('author', 'name');
+  res.status(200).json(book);
 });
 
 app.delete('/api/books/:id', async (req, res) => {
-  const { error, value: id } = parseId(req.params.id);
-  if (error) {
-    return res.status(400).json({ error });
-  }
-  const deleted = await deleteBook(id);
-  if (!deleted) {
-    return res.status(404).json({ error: `Book with id ${id} not found` });
+  const book = await Book.findByIdAndDelete(req.params.id);
+  if (!book) {
+    return res.status(404).json({ error: 'Book not found' });
   }
   res.status(204).end();
 });
