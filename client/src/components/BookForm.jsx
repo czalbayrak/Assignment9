@@ -2,7 +2,15 @@ import { useState } from 'react';
 import ErrorMessage from './ErrorMessage.jsx';
 
 const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
-const EMPTY = { title: '', author: '', year: '', genre: 'fiction', read: false, rating: '' };
+const EMPTY = {
+  title: '',
+  author: '',
+  year: '',
+  genre: 'fiction',
+  read: false,
+  rating: '',
+  tags: '',
+};
 
 function toFormValues(book) {
   if (!book) return EMPTY;
@@ -13,7 +21,15 @@ function toFormValues(book) {
     genre: book.genre,
     read: book.read,
     rating: book.rating === null ? '' : String(book.rating),
+    tags: book.tags.join(', '),
   };
+}
+
+function parseTags(text) {
+  return text
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter((tag) => tag !== '');
 }
 
 export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
@@ -38,6 +54,7 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
       genre: values.genre,
       read: values.read,
       rating: values.rating === '' ? null : Number(values.rating),
+      tags: parseTags(values.tags),
     };
 
     try {
@@ -94,6 +111,15 @@ export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
             </option>
           ))}
         </select>
+      </label>
+      <label>
+        Tags{' '}
+        <input
+          name="tags"
+          value={values.tags}
+          onChange={handleChange}
+          placeholder="classic, sci-fi"
+        />
       </label>
 
       <ErrorMessage error={error} />

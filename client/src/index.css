@@ -110,3 +110,16 @@ code {
   background: var(--code-bg);
 }
 .error { color: crimson; }
+.tags {
+  margin-left: 8px;
+}
+
+.tag {
+  display: inline-block;
+  margin: 0 4px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}

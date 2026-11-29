@@ -4,6 +4,15 @@ export default function BookItem({ book, busy, onToggleRead, onRate, onEdit, onD
       <div>
         <strong>{book.title}</strong> by {book.author?.name ?? 'Unknown author'} ({book.year}) ·{' '}
         {book.genre}
+        {book.tags.length > 0 && (
+          <span className="tags">
+            {book.tags.map((tag) => (
+              <span key={tag} className="tag">
+                #{tag}
+              </span>
+            ))}
+          </span>
+        )}
       </div>
 
       <div className="actions">
