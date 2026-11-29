@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ErrorMessage from './ErrorMessage.jsx';
 
 const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 const EMPTY = { title: '', author: '', year: '', genre: 'fiction', read: false, rating: '' };
@@ -7,7 +8,7 @@ function toFormValues(book) {
   if (!book) return EMPTY;
   return {
     title: book.title,
-    author: book.author,
+    author: book.author?.id ?? '',
     year: String(book.year),
     genre: book.genre,
     read: book.read,
@@ -18,7 +19,7 @@ function toFormValues(book) {
 export default function BookForm({ initialBook, onSubmit, onCancel }) {
   const [values, setValues] = useState(toFormValues(initialBook));
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(null);
 
   function handleChange(e) {
     const { name, type, value, checked } = e.target;
@@ -28,12 +29,12 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true);
-    setError('');
+    setError(null);
 
     const book = {
       title: values.title,
-      author: values.author,
-      year: Number(values.year),
+      author: values.author === '' ? null : values.author,
+      year: values.year === '' ? null : Number(values.year),
       genre: values.genre,
       read: values.read,
       rating: values.rating === '' ? null : Number(values.rating),
@@ -41,9 +42,9 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
 
     try {
       await onSubmit(book);
-      if (!initialBook) setValues(EMPTY); 
+      if (!initialBook) setValues(EMPTY);
     } catch (err) {
-      setError(err.message); 
+      setError(err);
     } finally {
       setSaving(false);
     }
@@ -87,7 +88,7 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
         </select>
       </label>
 
-      {error && <p className="error">{error}</p>}
+      <ErrorMessage error={error} />
 
       <button type="submit" disabled={saving}>
         {saving ? 'Saving...' : initialBook ? 'Save changes' : 'Add book'}

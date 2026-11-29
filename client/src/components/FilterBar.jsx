@@ -2,14 +2,14 @@ const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'othe
 
 export default function FilterBar({ filters, onChange }) {
   function update(field, value) {
-    onChange({ ...filters, [field]: value }); // yeni nesne, eskisini değiştirmiyoruz
+    onChange({ ...filters, [field]: value });
   }
 
   return (
     <div className="filter-bar">
       <input
         type="search"
-        placeholder="Search title or author"
+        placeholder="Search title"
         value={filters.q}
         onChange={(e) => update('q', e.target.value)}
       />
@@ -30,9 +30,8 @@ export default function FilterBar({ filters, onChange }) {
       </select>
 
       <select value={filters.sort} onChange={(e) => update('sort', e.target.value)}>
-        <option value="">Default order</option>
+        <option value="">Date added</option>
         <option value="title">Title</option>
-        <option value="author">Author</option>
         <option value="year">Year</option>
         <option value="rating">Rating</option>
       </select>

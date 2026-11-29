@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import * as api from './api/books.js';
+import * as booksApi from './api/books.js';
 import FilterBar from './components/FilterBar.jsx';
 import BookList from './components/BookList.jsx';
 import BookForm from './components/BookForm.jsx';
 import Stats from './components/Stats.jsx';
+import ErrorMessage from './components/ErrorMessage.jsx';
 
 const INITIAL_FILTERS = { q: '', genre: '', read: '', sort: '', order: 'asc' };
 
@@ -11,26 +12,26 @@ export default function App() {
   const [books, setBooks] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(''); 
-  const [actionError, setActionError] = useState(''); 
-  const [busyId, setBusyId] = useState(null); 
+  const [error, setError] = useState(null);
+  const [actionError, setActionError] = useState(null);
+  const [busyId, setBusyId] = useState(null);
   const [editingBook, setEditingBook] = useState(null);
   const [stats, setStats] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
-    setError('');
+    setError(null);
 
-    api
+    booksApi
       .getBooks(filters, controller.signal)
-      .then((data) => {
-        setBooks(data);
+      .then((result) => {
+        setBooks(result.books);
         setLoading(false);
       })
       .catch((err) => {
-        if (err.name === 'AbortError') return; 
-        setError(err.message);
+        if (err.name === 'AbortError') return;
+        setError(err);
         setLoading(false);
       });
 
@@ -43,9 +44,9 @@ export default function App() {
 
   async function refreshStats() {
     try {
-      setStats(await api.getStats());
+      setStats(await booksApi.getStats());
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err);
     }
   }
 
@@ -54,27 +55,27 @@ export default function App() {
   }
 
   async function handleAdd(book) {
-    await api.createBook(book); 
-    reloadList(); 
+    await booksApi.createBook(book);
+    reloadList();
     await refreshStats();
   }
 
   async function handleEdit(book) {
-    const updated = await api.replaceBook(editingBook.id, book);
-    setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b))); 
+    const updated = await booksApi.replaceBook(editingBook.id, book);
+    setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
     setEditingBook(null);
     await refreshStats();
   }
 
   async function patch(book, changes) {
     setBusyId(book.id);
-    setActionError('');
+    setActionError(null);
     try {
-      const updated = await api.patchBook(book.id, changes);
-      setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b))); 
+      const updated = await booksApi.patchBook(book.id, changes);
+      setBooks((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
       await refreshStats();
     } catch (err) {
-      setActionError(err.message); 
+      setActionError(err);
     } finally {
       setBusyId(null);
     }
@@ -91,13 +92,13 @@ export default function App() {
   async function handleDelete(book) {
     if (!window.confirm(`Delete "${book.title}"?`)) return;
     setBusyId(book.id);
-    setActionError('');
+    setActionError(null);
     try {
-      await api.deleteBook(book.id);
-      setBooks((prev) => prev.filter((b) => b.id !== book.id)); 
+      await booksApi.deleteBook(book.id);
+      reloadList();
       await refreshStats();
     } catch (err) {
-      setActionError(err.message);
+      setActionError(err);
     } finally {
       setBusyId(null);
     }
@@ -122,10 +123,10 @@ export default function App() {
 
       <FilterBar filters={filters} onChange={setFilters} />
 
-      {actionError && <p className="error">{actionError}</p>}
+      <ErrorMessage error={actionError} />
 
       {loading && <p>Loading books...</p>}
-      {!loading && error && <p className="error">{error}</p>}
+      {!loading && error && <ErrorMessage error={error} />}
       {!loading && !error && books.length === 0 && <p>No books found.</p>}
       {!loading && !error && books.length > 0 && (
         <BookList
