@@ -6,12 +6,25 @@ import BookList from './components/BookList.jsx';
 import BookForm from './components/BookForm.jsx';
 import Stats from './components/Stats.jsx';
 import AuthorPanel from './components/AuthorPanel.jsx';
+import Pagination from './components/Pagination.jsx';
 import ErrorMessage from './components/ErrorMessage.jsx';
 
-const INITIAL_FILTERS = { q: '', genre: '', read: '', author: '', sort: '', order: 'asc' };
+const PAGE_SIZE = 5;
+
+const INITIAL_FILTERS = {
+  q: '',
+  genre: '',
+  read: '',
+  author: '',
+  sort: '',
+  order: 'asc',
+  page: 1,
+  limit: PAGE_SIZE,
+};
 
 export default function App() {
   const [books, setBooks] = useState([]);
+  const [total, setTotal] = useState(0);
   const [authors, setAuthors] = useState([]);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [loading, setLoading] = useState(true);
@@ -30,6 +43,7 @@ export default function App() {
       .getBooks(filters, controller.signal)
       .then((result) => {
         setBooks(result.books);
+        setTotal(result.total);
         setLoading(false);
       })
       .catch((err) => {
@@ -64,6 +78,10 @@ export default function App() {
 
   function reloadList() {
     setFilters((prev) => ({ ...prev }));
+  }
+
+  function goToPage(page) {
+    setFilters((prev) => ({ ...prev, page }));
   }
 
   async function handleAdd(book) {
@@ -107,7 +125,11 @@ export default function App() {
     setActionError(null);
     try {
       await booksApi.deleteBook(book.id);
-      reloadList();
+      if (books.length === 1 && filters.page > 1) {
+        goToPage(filters.page - 1);
+      } else {
+        reloadList();
+      }
       await refreshStats();
     } catch (err) {
       setActionError(err);
@@ -154,14 +176,22 @@ export default function App() {
       {!loading && error && <ErrorMessage error={error} />}
       {!loading && !error && books.length === 0 && <p>No books found.</p>}
       {!loading && !error && books.length > 0 && (
-        <BookList
-          books={books}
-          busyId={busyId}
-          onToggleRead={handleToggleRead}
-          onRate={handleRate}
-          onEdit={setEditingBook}
-          onDelete={handleDelete}
-        />
+        <>
+          <BookList
+            books={books}
+            busyId={busyId}
+            onToggleRead={handleToggleRead}
+            onRate={handleRate}
+            onEdit={setEditingBook}
+            onDelete={handleDelete}
+          />
+          <Pagination
+            page={filters.page}
+            limit={filters.limit}
+            total={total}
+            onPageChange={goToPage}
+          />
+        </>
       )}
     </main>
   );

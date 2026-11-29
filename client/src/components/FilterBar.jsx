@@ -2,7 +2,7 @@ const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'othe
 
 export default function FilterBar({ filters, authors, onChange }) {
   function update(field, value) {
-    onChange({ ...filters, [field]: value });
+    onChange({ ...filters, [field]: value, page: 1 });
   }
 
   return (
