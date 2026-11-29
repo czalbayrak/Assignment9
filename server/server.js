@@ -25,6 +25,60 @@ app.use(cors({ origin: CLIENT_ORIGIN }));
 
 app.use(express.json());
 
+app.param('id', (req, res, next, id) => {
+  if (!mongoose.isObjectIdOrHexString(id)) {
+    return res.status(400).json({ error: `"${id}" is not a valid id` });
+  }
+  next();
+});
+
+app.get('/api/authors', async (req, res) => {
+  const authors = await Author.find().sort({ name: 1 });
+  res.status(200).json(authors);
+});
+
+app.get('/api/authors/:id', async (req, res) => {
+  const author = await Author.findById(req.params.id);
+  if (!author) {
+    return res.status(404).json({ error: 'Author not found' });
+  }
+  res.status(200).json(author);
+});
+
+app.post('/api/authors', async (req, res) => {
+  const { name, born } = req.body ?? {};
+  const author = new Author({ name, born });
+  await author.save();
+  res.status(201).location(`/api/authors/${author.id}`).json(author);
+});
+
+app.patch('/api/authors/:id', async (req, res) => {
+  const author = await Author.findById(req.params.id);
+  if (!author) {
+    return res.status(404).json({ error: 'Author not found' });
+  }
+  const body = req.body ?? {};
+  if (body.name !== undefined) author.name = body.name;
+  if (body.born !== undefined) author.born = body.born;
+  await author.save();
+  res.status(200).json(author);
+});
+
+app.delete('/api/authors/:id', async (req, res) => {
+  const author = await Author.findById(req.params.id);
+  if (!author) {
+    return res.status(404).json({ error: 'Author not found' });
+  }
+  const bookCount = await Book.countDocuments({ author: author._id });
+  if (bookCount > 0) {
+    return res
+      .status(409)
+      .json({ error: `Cannot delete this author: they still have ${bookCount} book(s)` });
+  }
+  await author.deleteOne();
+  res.status(204).end();
+});
+
 function applyQuery(books, options) {
   let result = books;
 
