@@ -16,7 +16,7 @@ function toFormValues(book) {
   };
 }
 
-export default function BookForm({ initialBook, onSubmit, onCancel }) {
+export default function BookForm({ initialBook, authors, onSubmit, onCancel }) {
   const [values, setValues] = useState(toFormValues(initialBook));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
@@ -58,7 +58,15 @@ export default function BookForm({ initialBook, onSubmit, onCancel }) {
         Title <input name="title" value={values.title} onChange={handleChange} />
       </label>
       <label>
-        Author <input name="author" value={values.author} onChange={handleChange} />
+        Author{' '}
+        <select name="author" value={values.author} onChange={handleChange}>
+          <option value="">Choose an author</option>
+          {authors.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </select>
       </label>
       <label>
         Year <input name="year" type="number" value={values.year} onChange={handleChange} />

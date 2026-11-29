@@ -1,6 +1,6 @@
 const GENRES = ['fiction', 'non-fiction', 'science', 'history', 'fantasy', 'other'];
 
-export default function FilterBar({ filters, onChange }) {
+export default function FilterBar({ filters, authors, onChange }) {
   function update(field, value) {
     onChange({ ...filters, [field]: value });
   }
@@ -27,6 +27,15 @@ export default function FilterBar({ filters, onChange }) {
         <option value="">Read and unread</option>
         <option value="true">Read</option>
         <option value="false">Unread</option>
+      </select>
+
+      <select value={filters.author} onChange={(e) => update('author', e.target.value)}>
+        <option value="">All authors</option>
+        {authors.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
       </select>
 
       <select value={filters.sort} onChange={(e) => update('sort', e.target.value)}>
