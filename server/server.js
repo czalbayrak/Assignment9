@@ -5,16 +5,6 @@ import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { translateDbError } from './errors.js';
 
-import {
-  getAllBooks,
-  getBookById,
-  createBook,
-  findDuplicate,
-  updateBook,
-  deleteBook,
-} from './booksStore.js';
-import { parseId, validateBook, mergePatch, validateQuery } from './validate.js';
-
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readinglist';
@@ -261,25 +251,32 @@ app.delete('/api/books/:id', async (req, res) => {
 });
 
 app.get('/api/stats', async (req, res) => {
-  const books = await getAllBooks();
+  const [totals, genres] = await Promise.all([
+    Book.aggregate([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          read: { $sum: { $cond: ['$read', 1, 0] } },
+          averageRating: { $avg: '$rating' },
+        },
+      },
+    ]),
+    Book.aggregate([
+      { $group: { _id: '$genre', count: { $sum: 1 } } },
+      { $sort: { _id: 1 } },
+    ]),
+  ]);
 
-  const readCount = books.filter((b) => b.read).length;
-  const rated = books.filter((b) => b.rating !== null);
-  const averageRating =
-    rated.length === 0
-      ? null
-      : Math.round((rated.reduce((sum, b) => sum + b.rating, 0) / rated.length) * 10) / 10;
-
-  const byGenre = books.reduce(
-    (acc, b) => ({ ...acc, [b.genre]: (acc[b.genre] ?? 0) + 1 }),
-    {}
-  );
+  const summary = totals[0] ?? { total: 0, read: 0, averageRating: null };
+  const byGenre = Object.fromEntries(genres.map((g) => [g._id, g.count]));
 
   res.status(200).json({
-    total: books.length,
-    read: readCount,
-    unread: books.length - readCount,
-    averageRating,
+    total: summary.total,
+    read: summary.read,
+    unread: summary.total - summary.read,
+    averageRating:
+      summary.averageRating === null ? null : Math.round(summary.averageRating * 10) / 10,
     byGenre,
   });
 });
