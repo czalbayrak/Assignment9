@@ -7,7 +7,7 @@ import { translateDbError } from './errors.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { User } from './models/User.js';
-import { requireAuth } from './middleware/auth.js';
+import { requireAuth, requireRole } from './middleware/auth.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { validateId } from './middleware/validateId.js';
 
@@ -105,7 +105,7 @@ app.post('/api/authors', async (req, res) => {
   res.status(201).location(`/api/authors/${author.id}`).json(author);
 });
 
-app.patch('/api/authors/:id', validateId, async (req, res) => {
+app.patch('/api/authors/:id', validateId, requireRole('admin'), async (req, res) => {
   const author = await Author.findById(req.params.id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
@@ -117,7 +117,7 @@ app.patch('/api/authors/:id', validateId, async (req, res) => {
   res.status(200).json(author);
 });
 
-app.delete('/api/authors/:id', validateId, async (req, res) => {
+app.delete('/api/authors/:id', validateId, requireRole('admin'), async (req, res) => {
   const author = await Author.findById(req.params.id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
