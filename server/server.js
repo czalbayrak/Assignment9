@@ -7,6 +7,7 @@ import { translateDbError } from './errors.js';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { User } from './models/User.js';
+import { requireAuth } from './middleware/auth.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -69,6 +70,15 @@ app.post('/api/auth/login', async (req, res) => {
     expiresIn: JWT_EXPIRES_IN,
   });
   res.status(200).json({ token, user });
+});
+
+app.use('/api/me', requireAuth);
+app.use('/api/books', requireAuth);
+app.use('/api/authors', requireAuth);
+app.use('/api/stats', requireAuth);
+
+app.get('/api/me', (req, res) => {
+  res.status(200).json(req.user);
 });
 
 app.param('id', (req, res, next, id) => {
