@@ -212,6 +212,7 @@ app.get('/api/books', async (req, res) => {
     return res.status(400).json({ error: parsed.error });
   }
   const { filter, sort, limit, page } = parsed;
+  filter.owner = req.user._id;
 
   const [books, total] = await Promise.all([
     Book.find(filter)
@@ -227,7 +228,10 @@ app.get('/api/books', async (req, res) => {
 });
 
 app.get('/api/books/:id', validateId, async (req, res) => {
-  const book = await Book.findById(req.params.id).populate('author', 'name');
+  const book = await Book.findOne({ _id: req.params.id, owner: req.user._id }).populate(
+    'author',
+    'name'
+  );
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
   }
@@ -269,14 +273,14 @@ app.post('/api/books', async (req, res) => {
   if (await isUnknownAuthor(data.author)) {
     return res.status(400).json({ error: `Author ${data.author} does not exist` });
   }
-  const book = new Book(data);
+  const book = new Book({ ...data, owner: req.user._id });
   await book.save();
   await book.populate('author', 'name');
   res.status(201).location(`/api/books/${book.id}`).json(book);
 });
 
 app.put('/api/books/:id', validateId, async (req, res) => {
-  const book = await Book.findById(req.params.id);
+  const book = await Book.findOne({ _id: req.params.id, owner: req.user._id });
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
   }
@@ -291,7 +295,7 @@ app.put('/api/books/:id', validateId, async (req, res) => {
 });
 
 app.patch('/api/books/:id', validateId, async (req, res) => {
-  const book = await Book.findById(req.params.id);
+  const book = await Book.findOne({ _id: req.params.id, owner: req.user._id });
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
   }
@@ -306,7 +310,7 @@ app.patch('/api/books/:id', validateId, async (req, res) => {
 });
 
 app.delete('/api/books/:id', validateId, async (req, res) => {
-  const book = await Book.findByIdAndDelete(req.params.id);
+  const book = await Book.findOneAndDelete({ _id: req.params.id, owner: req.user._id });
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
   }
@@ -316,6 +320,7 @@ app.delete('/api/books/:id', validateId, async (req, res) => {
 app.get('/api/stats', async (req, res) => {
   const [totals, genres] = await Promise.all([
     Book.aggregate([
+      { $match: { owner: req.user._id } },
       {
         $group: {
           _id: null,
@@ -326,6 +331,7 @@ app.get('/api/stats', async (req, res) => {
       },
     ]),
     Book.aggregate([
+      { $match: { owner: req.user._id } },
       { $group: { _id: '$genre', count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ]),
@@ -369,7 +375,7 @@ app.use((err, req, res, next) => {
 try {
   await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
   console.log('Connected to MongoDB');
-  await Promise.all([Author.init(), Book.init()]);
+  await Promise.all([Author.init(), Book.init(), User.init()]);
 } catch (err) {
   console.error('Could not connect to MongoDB:', err.message);
   console.error('Is the database running? Try: docker compose up -d');
