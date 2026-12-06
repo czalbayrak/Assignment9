@@ -8,6 +8,12 @@ import { translateDbError } from './errors.js';
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readinglist';
+const JWT_SECRET = process.env.JWT_SECRET;
+
+if (!JWT_SECRET || JWT_SECRET.length < 32) {
+  console.error('JWT_SECRET is missing or shorter than 32 characters. Set it in server/.env.');
+  process.exit(1);
+}
 
 const app = express();
 
