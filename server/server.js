@@ -5,12 +5,14 @@ import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { translateDbError } from './errors.js';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { User } from './models/User.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/readinglist';
 const JWT_SECRET = process.env.JWT_SECRET;
+const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '1h';
 
 if (!JWT_SECRET || JWT_SECRET.length < 32) {
   console.error('JWT_SECRET is missing or shorter than 32 characters. Set it in server/.env.');
@@ -41,6 +43,32 @@ app.post('/api/auth/register', async (req, res) => {
   const user = new User({ email, passwordHash });
   await user.save();
   res.status(201).json(user);
+});
+
+const DUMMY_HASH = await bcrypt.hash('dummy-password-for-equal-timing', BCRYPT_COST);
+
+function sendInvalidCredentials(res) {
+  res.set('WWW-Authenticate', 'Bearer');
+  return res.status(401).json({ error: 'Invalid email or password' });
+}
+
+app.post('/api/auth/login', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password must be strings' });
+  }
+
+  const user = await User.findOne({ email: email.trim().toLowerCase() }).select('+passwordHash');
+  const passwordMatches = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+  if (!user || !passwordMatches) {
+    return sendInvalidCredentials(res);
+  }
+
+  const token = jwt.sign({ sub: user.id, role: user.role }, JWT_SECRET, {
+    algorithm: 'HS256',
+    expiresIn: JWT_EXPIRES_IN,
+  });
+  res.status(200).json({ token, user });
 });
 
 app.param('id', (req, res, next, id) => {
