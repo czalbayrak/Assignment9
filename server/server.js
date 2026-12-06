@@ -4,6 +4,8 @@ import mongoose from 'mongoose';
 import { Author } from './models/Author.js';
 import { Book, GENRES } from './models/Book.js';
 import { translateDbError } from './errors.js';
+import bcrypt from 'bcrypt';
+import { User } from './models/User.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -20,6 +22,26 @@ const app = express();
 app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count', 'Location'] }));
 
 app.use(express.json());
+
+const BCRYPT_COST = 12;
+
+app.post('/api/auth/register', async (req, res) => {
+  const { email, password } = req.body ?? {};
+  if (typeof email !== 'string' || typeof password !== 'string') {
+    return res.status(400).json({ error: 'Email and password must be strings' });
+  }
+  if (password.length < 8) {
+    return res.status(400).json({ error: 'Password must be at least 8 characters' });
+  }
+  if (Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({ error: 'Password must be at most 72 bytes' });
+  }
+
+  const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
+  const user = new User({ email, passwordHash });
+  await user.save();
+  res.status(201).json(user);
+});
 
 app.param('id', (req, res, next, id) => {
   if (!mongoose.isObjectIdOrHexString(id)) {
