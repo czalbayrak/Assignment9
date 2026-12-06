@@ -17,6 +17,7 @@ export function translateDbError(err) {
     let message = 'Duplicate value';
     if (fields.includes('title')) message = 'A book with this title and author already exists';
     if (fields.includes('name')) message = 'An author with this name already exists';
+    if (fields.includes('email')) message = 'An account with this email already exists';
     return { status: 409, body: { error: message } };
   }
 
