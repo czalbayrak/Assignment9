@@ -8,6 +8,8 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { User } from './models/User.js';
 import { requireAuth } from './middleware/auth.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { validateId } from './middleware/validateId.js';
 
 const PORT = process.env.PORT || 3000;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
@@ -21,6 +23,8 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 }
 
 const app = express();
+
+app.use(requestLogger);
 
 app.use(cors({ origin: CLIENT_ORIGIN, exposedHeaders: ['X-Total-Count', 'Location'] }));
 
@@ -81,19 +85,12 @@ app.get('/api/me', (req, res) => {
   res.status(200).json(req.user);
 });
 
-app.param('id', (req, res, next, id) => {
-  if (!mongoose.isObjectIdOrHexString(id)) {
-    return res.status(400).json({ error: `"${id}" is not a valid id` });
-  }
-  next();
-});
-
 app.get('/api/authors', async (req, res) => {
   const authors = await Author.find().sort({ name: 1 });
   res.status(200).json(authors);
 });
 
-app.get('/api/authors/:id', async (req, res) => {
+app.get('/api/authors/:id', validateId, async (req, res) => {
   const author = await Author.findById(req.params.id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
@@ -108,7 +105,7 @@ app.post('/api/authors', async (req, res) => {
   res.status(201).location(`/api/authors/${author.id}`).json(author);
 });
 
-app.patch('/api/authors/:id', async (req, res) => {
+app.patch('/api/authors/:id', validateId, async (req, res) => {
   const author = await Author.findById(req.params.id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
@@ -120,7 +117,7 @@ app.patch('/api/authors/:id', async (req, res) => {
   res.status(200).json(author);
 });
 
-app.delete('/api/authors/:id', async (req, res) => {
+app.delete('/api/authors/:id', validateId, async (req, res) => {
   const author = await Author.findById(req.params.id);
   if (!author) {
     return res.status(404).json({ error: 'Author not found' });
@@ -229,7 +226,7 @@ app.get('/api/books', async (req, res) => {
   res.status(200).json(books);
 });
 
-app.get('/api/books/:id', async (req, res) => {
+app.get('/api/books/:id', validateId, async (req, res) => {
   const book = await Book.findById(req.params.id).populate('author', 'name');
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
@@ -278,7 +275,7 @@ app.post('/api/books', async (req, res) => {
   res.status(201).location(`/api/books/${book.id}`).json(book);
 });
 
-app.put('/api/books/:id', async (req, res) => {
+app.put('/api/books/:id', validateId, async (req, res) => {
   const book = await Book.findById(req.params.id);
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
@@ -293,7 +290,7 @@ app.put('/api/books/:id', async (req, res) => {
   res.status(200).json(book);
 });
 
-app.patch('/api/books/:id', async (req, res) => {
+app.patch('/api/books/:id', validateId, async (req, res) => {
   const book = await Book.findById(req.params.id);
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
@@ -308,7 +305,7 @@ app.patch('/api/books/:id', async (req, res) => {
   res.status(200).json(book);
 });
 
-app.delete('/api/books/:id', async (req, res) => {
+app.delete('/api/books/:id', validateId, async (req, res) => {
   const book = await Book.findByIdAndDelete(req.params.id);
   if (!book) {
     return res.status(404).json({ error: 'Book not found' });
