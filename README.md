@@ -128,3 +128,459 @@ In `server.js` the middleware is registered in this order, each for one reason:
 The token is signed with **HS256**, contains only `sub` (the user id) and `role` (plus the standard `iat`/`exp` added by `jsonwebtoken`), expires after `JWT_EXPIRES_IN`, and is verified with `algorithms: ['HS256']`. `401` covers a missing, malformed, tampered or expired token and a token whose user no longer exists; a database error while loading the user is passed on with `next(err)` and ends as a `500`.
 
 `GET /api/books` still supports the query options of Assignment 10 (`genre`, `read`, `author`, `tag`, `q`, `sort`, `order`, `limit`, `page`, `X-Total-Count`).
+
+
+## Testing evidence (curl)
+
+All requests were made with `curl --include` right after `npm run seed`. The tokens in the commands are real tokens of the seeded users (they expire after one hour); the seed password is replaced by `<SEED_PASSWORD>`.
+
+**How the special tokens were produced:**
+- **Tampered token:** I took Alice's valid token, decoded the middle part (the payload, Base64URL), changed `"role":"user"` to `"role":"admin"`, encoded it again and put the token back together with the **original** signature.
+- **Expired token:** I signed a token for Alice with the same secret and `expiresIn: '1s'` (with `jwt.sign` in a one-line Node script), waited two seconds and sent it.
+
+### 201 – register (the response contains no hash)
+
+```
+$ curl -i -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' -d '{"email":"  New.User@Example.com ","password":"password123"}'
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 156
+ETag: W/"9c-1GC+GxuBHs0Occ6u0horiJ76RNg"
+Date: Mon, 07 Dec 2026 17:31:21 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"new.user@example.com","role":"user","createdAt":"2026-12-07T17:31:21.383Z","updatedAt":"2026-12-07T17:31:21.383Z","id":"6b16ed69a54c9adf63a6e9fe"}
+```
+
+### 201 – register with an extra "role": "admin" (still a normal user)
+
+```
+$ curl -i -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' -d '{"email":"sneaky@example.com","password":"password123","role":"admin"}'
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 154
+ETag: W/"9a-fovaHahsMmtLKZn4DG64COlte8M"
+Date: Mon, 07 Dec 2026 17:31:21 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"sneaky@example.com","role":"user","createdAt":"2026-12-07T17:31:21.646Z","updatedAt":"2026-12-07T17:31:21.646Z","id":"6b16ed69a54c9adf63a6e9ff"}
+```
+
+### 409 – duplicate email (different case)
+
+```
+$ curl -i -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' -d '{"email":"NEW.USER@example.com","password":"password123"}'
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 53
+ETag: W/"35-NOQPYJ3cv7c3StACFp1g1xDrMhw"
+Date: Mon, 07 Dec 2026 17:31:21 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"An account with this email already exists"}
+```
+
+### 400 – invalid email
+
+```
+$ curl -i -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' -d '{"email":"not-an-email","password":"password123"}'
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 79
+ETag: W/"4f-EU9JrNz6B68K6IJU7+m7TtYIBuI"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Validation failed","details":["Email must be a valid email address"]}
+```
+
+### 400 – password too short
+
+```
+$ curl -i -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' -d '{"email":"short@example.com","password":"short"}'
+HTTP/1.1 400 Bad Request
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 50
+ETag: W/"32-yKPTcGY2No8Bdpwo3cggLrytjXk"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Password must be at least 8 characters"}
+```
+
+### 200 – login
+
+```
+$ curl -i -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"ALICE@example.com","password":"<SEED_PASSWORD>"}'
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 364
+ETag: W/"16c-dzva3OKaK5dblhWbpfdg/jeitjY"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"token":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY4MiwiZXhwIjoxNzk2NjY4MjgyfQ.RbTO2C9lU6iz_GFzxUGk0lkdw058_Fmx5MbrQQ_YBUk","user":{"email":"alice@example.com","role":"user","createdAt":"2026-12-07T17:31:17.899Z","updatedAt":"2026-12-07T17:31:17.899Z","id":"6b16ed65559b930208a7a117"}}
+```
+
+### 401 – wrong password
+
+```
+$ curl -i -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"alice@example.com","password":"wrong-password"}'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+```
+
+### 401 – unknown email (looks exactly like the wrong password)
+
+```
+$ curl -i -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' -d '{"email":"nobody@example.com","password":"wrong-password"}'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 37
+ETag: W/"25-3YG4LRpklFolV4uVOnUIRm2hZA0"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Invalid email or password"}
+```
+
+### 200 – GET /api/me
+
+```
+$ curl -i localhost:3000/api/me -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24'
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 153
+ETag: W/"99-sRV2EkSauY8xGHAwkcDuQWtQV7o"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"email":"alice@example.com","role":"user","createdAt":"2026-12-07T17:31:17.899Z","updatedAt":"2026-12-07T17:31:17.899Z","id":"6b16ed65559b930208a7a117"}
+```
+
+### 401 – GET /api/me without a token
+
+```
+$ curl -i localhost:3000/api/me
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 401 – tampered token (role changed to admin, signature unchanged)
+
+```
+$ curl -i -X DELETE localhost:3000/api/authors/6b16ed65559b930208a7a11e -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTY2NjQ2NzgsImV4cCI6MTc5NjY2ODI3OH0.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 401 – expired token (signed with expiresIn: '1s', used 2 seconds later)
+
+```
+$ curl -i localhost:3000/api/me -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OSwiZXhwIjoxNzk2NjY0NjgwfQ.Jb0HBswXM11xJI2Zqi4ODIH46ALNvkuryBc0BoZgbLc'
+HTTP/1.1 401 Unauthorized
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+WWW-Authenticate: Bearer
+Content-Type: application/json; charset=utf-8
+Content-Length: 35
+ETag: W/"23-5acMW0iwqotvKDNixkkFKwa08HY"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Authentication required"}
+```
+
+### 200 – Alice reads her own book
+
+```
+$ curl -i localhost:3000/api/books/6b16ed65559b930208a7a121 -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24'
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 308
+ETag: W/"134-zpB8nZ9/cdNhXp05W8fJ5qSMOJE"
+Date: Mon, 07 Dec 2026 17:31:22 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"owner":"6b16ed65559b930208a7a117","title":"The Hobbit","author":{"name":"J.R.R. Tolkien","id":"6b16ed65559b930208a7a11b"},"year":1937,"genre":"fantasy","read":true,"rating":5,"tags":["adventure"],"createdAt":"2026-12-07T17:31:17.912Z","updatedAt":"2026-12-07T17:31:17.912Z","id":"6b16ed65559b930208a7a121"}
+```
+
+### 404 – Bob asks for Alice's book
+
+```
+$ curl -i localhost:3000/api/books/6b16ed65559b930208a7a121 -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTgiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.Br6ribH7ejxbBupX09dhbNGfVPBtP-r5w7NNfmUqkGA'
+HTTP/1.1 404 Not Found
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 26
+ETag: W/"1a-9K7Ys+5Z9m3qczPTmMk82VGBL7g"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Book not found"}
+```
+
+### 201 – a book created with "owner" set to Bob's id in the body (owner is still Alice: 6b16ed65559b930208a7a117)
+
+```
+$ curl -i -X POST localhost:3000/api/books -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24' -H 'Content-Type: application/json' -d '{"title":"Brave New World","author":"6b16ed65559b930208a7a11a","year":1932,"owner":"6b16ed65559b930208a7a118"}'
+HTTP/1.1 201 Created
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Location: /api/books/6b16ed6ba54c9adf63a6ea02
+Content-Type: application/json; charset=utf-8
+Content-Length: 303
+ETag: W/"12f-zB7sd0j01uipKeKSaCnWT9/OILc"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"owner":"6b16ed65559b930208a7a117","title":"Brave New World","author":{"name":"George Orwell","id":"6b16ed65559b930208a7a11a"},"year":1932,"genre":"other","read":false,"rating":null,"tags":[],"createdAt":"2026-12-07T17:31:23.019Z","updatedAt":"2026-12-07T17:31:23.019Z","id":"6b16ed6ba54c9adf63a6ea02"}
+```
+
+### 403 – a normal user deletes an author
+
+```
+$ curl -i -X DELETE localhost:3000/api/authors/6b16ed65559b930208a7a11e -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24'
+HTTP/1.1 403 Forbidden
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 49
+ETag: W/"31-tOIbbMEhPTFcjU/BM6gto+l5irk"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"You do not have permission to do this"}
+```
+
+### 409 – the administrator deletes an author who still has books (Carl Sagan has two of Bob's books)
+
+```
+$ curl -i -X DELETE localhost:3000/api/authors/6b16ed65559b930208a7a11e -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTkiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTY2NjQ2NzgsImV4cCI6MTc5NjY2ODI3OH0.MPyYGHw-6DZ48xry63rlFtkTK2j_P0gJ7txhjr4IuZo'
+HTTP/1.1 409 Conflict
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 64
+ETag: W/"40-6szsGMXdqBpxlemSC5fMXSxMt4o"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"error":"Cannot delete this author: they still have 2 book(s)"}
+```
+
+### 204 – the administrator deletes an author without books
+
+```
+$ curl -i -X DELETE localhost:3000/api/authors/6b16ed6ba54c9adf63a6ea03 -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTkiLCJyb2xlIjoiYWRtaW4iLCJpYXQiOjE3OTY2NjQ2NzgsImV4cCI6MTc5NjY2ODI3OH0.MPyYGHw-6DZ48xry63rlFtkTK2j_P0gJ7txhjr4IuZo'
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+### 200 – GET /api/stats for Alice
+
+```
+$ curl -i localhost:3000/api/stats -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTciLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.UfpS3h0ZhiNQ0S5uiz3t9KyPUNu7GrPGTCku-q4-R24'
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 97
+ETag: W/"61-GhHM7pEuYHAbeMsWqeIivK4Z8Yo"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":6,"read":3,"unread":3,"averageRating":4.7,"byGenre":{"fantasy":2,"fiction":3,"other":1}}
+```
+
+### 200 – GET /api/stats for Bob
+
+```
+$ curl -i localhost:3000/api/stats -H 'Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiI2YjE2ZWQ2NTU1OWI5MzAyMDhhN2ExMTgiLCJyb2xlIjoidXNlciIsImlhdCI6MTc5NjY2NDY3OCwiZXhwIjoxNzk2NjY4Mjc4fQ.Br6ribH7ejxbBupX09dhbNGfVPBtP-r5w7NNfmUqkGA'
+HTTP/1.1 200 OK
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Type: application/json; charset=utf-8
+Content-Length: 113
+ETag: W/"71-HMWWYFB5Xq+maSi20D8nn1/+wv0"
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+{"total":5,"read":3,"unread":2,"averageRating":4,"byGenre":{"fiction":1,"history":1,"non-fiction":1,"science":2}}
+```
+
+## Preflight evidence
+
+Screenshot of Chrome's **Network** tab (filter `books`) after reloading the books page while logged in as Alice:
+
+![Preflight in the Network tab](docs/preflight-network-tab.png)
+
+For `GET /api/books?...` the browser first sends an **`OPTIONS`** request (type **preflight**) and only then the real request (type **fetch**). The preflight is needed because the call is cross-origin (5173 → 3000) and carries the non-simple `Authorization` header. The preflight itself carries **no** token; it has `Origin: http://localhost:5173`, `Access-Control-Request-Method: GET` and `Access-Control-Request-Headers: authorization`, and the server answers **204** with `Access-Control-Allow-Origin: http://localhost:5173`, `Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE` and `Access-Control-Allow-Headers: authorization`. Those headers are what allow the browser to send the real `GET` with the token (here answered `304`, because the list had not changed since the last load). The first preflight/fetch pair in the screenshot is shown as **canceled**: in development React's `StrictMode` runs the effect twice, and the cleanup of the first run aborts its request with the `AbortController`. The same preflight reproduced with curl:
+
+```
+$ curl -i -X OPTIONS localhost:3000/api/books -H 'Origin: http://localhost:5173' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization'
+HTTP/1.1 204 No Content
+X-Powered-By: Express
+Access-Control-Allow-Origin: http://localhost:5173
+Vary: Origin, Access-Control-Request-Headers
+Access-Control-Allow-Methods: GET,HEAD,PUT,PATCH,POST,DELETE
+Access-Control-Allow-Headers: authorization
+Access-Control-Expose-Headers: X-Total-Count,Location
+Content-Length: 0
+Date: Mon, 07 Dec 2026 17:31:23 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+```
+
+## mongosh evidence
+
+Run inside the container: `docker compose exec mongo mongosh readinglist`.
+
+### `db.users.findOne()`
+
+```
+$ docker compose exec -T mongo mongosh readinglist --quiet --eval 'db.users.findOne()'
+{
+  _id: ObjectId('6b16ed65559b930208a7a117'),
+  email: 'alice@example.com',
+  passwordHash: '$2b$12$mZDeGY0rWCJNv4Edh.NjO.vaLVDEz1qKelkZibUgZ.dvmzGdNl4Ka',
+  role: 'user',
+  __v: 0,
+  createdAt: ISODate('2026-12-07T17:31:17.899Z'),
+  updatedAt: ISODate('2026-12-07T17:31:17.899Z')
+}
+```
+
+A user document stores the `email` (already trimmed and in lower case), the `role` and only a **bcrypt hash** of the password in `passwordHash`. The hash starts with `$2b$12$`: the bcrypt version, the cost factor 12, then 22 characters of random salt and the hash itself. There is **no** `password` field, so the real password is not stored anywhere. Because of `select: false` and the `toJSON` transform this field never appears in an API response.
+
+### `db.books.findOne()`
+
+```
+$ docker compose exec -T mongo mongosh readinglist --quiet --eval 'db.books.findOne()'
+{
+  _id: ObjectId('6b16ed65559b930208a7a11f'),
+  owner: ObjectId('6b16ed65559b930208a7a117'),
+  title: '1984',
+  author: ObjectId('6b16ed65559b930208a7a11a'),
+  year: 1949,
+  genre: 'fiction',
+  read: true,
+  rating: 5,
+  tags: [ 'classic', 'dystopia' ],
+  __v: 0,
+  createdAt: ISODate('2026-12-07T17:31:17.912Z'),
+  updatedAt: ISODate('2026-12-07T17:31:17.912Z')
+}
+```
+
+The book stores its **owner** and its **author** only as ObjectId references: `owner` is the `_id` of Alice in the `users` collection (the same value as in the document above) and `author` is the `_id` of George Orwell in `authors`. The API never takes the owner from the request body; it is set from `req.user._id`, and every book query filters on it.
