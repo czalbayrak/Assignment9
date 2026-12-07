@@ -123,3 +123,23 @@ code {
   background: var(--accent-bg);
   color: var(--accent);
 }
+.user-bar {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  align-items: center;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.user-bar nav a {
+  margin: 0 6px;
+}
+
+.user-bar nav a.active {
+  font-weight: bold;
+}
+
+.notice {
+  color: #b45309;
+}
