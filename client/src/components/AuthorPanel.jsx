@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import ErrorMessage from './ErrorMessage.jsx';
 
-export default function AuthorPanel({ authors, onAdd, onDelete }) {
+export default function AuthorPanel({ authors, isAdmin, onAdd, onRename, onDelete }) {
   const [name, setName] = useState('');
   const [born, setBorn] = useState('');
   const [saving, setSaving] = useState(false);
@@ -23,6 +23,20 @@ export default function AuthorPanel({ authors, onAdd, onDelete }) {
     }
   }
 
+  async function handleRename(author) {
+    const newName = window.prompt(`New name for "${author.name}"`, author.name);
+    if (newName === null) return;
+    setBusyId(author.id);
+    setError(null);
+    try {
+      await onRename(author, newName);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleDelete(author) {
     if (!window.confirm(`Delete author "${author.name}"?`)) return;
     setBusyId(author.id);
@@ -38,8 +52,6 @@ export default function AuthorPanel({ authors, onAdd, onDelete }) {
 
   return (
     <section className="authors">
-      <h2>Authors</h2>
-
       <form onSubmit={handleSubmit}>
         <label>
           Name <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -59,9 +71,16 @@ export default function AuthorPanel({ authors, onAdd, onDelete }) {
           <li key={author.id}>
             {author.name}
             {author.born ? ` (${author.born})` : ''}{' '}
-            <button onClick={() => handleDelete(author)} disabled={busyId === author.id}>
-              Delete
-            </button>
+            {isAdmin && (
+              <>
+                <button onClick={() => handleRename(author)} disabled={busyId === author.id}>
+                  Edit
+                </button>{' '}
+                <button onClick={() => handleDelete(author)} disabled={busyId === author.id}>
+                  Delete
+                </button>
+              </>
+            )}
           </li>
         ))}
       </ul>
